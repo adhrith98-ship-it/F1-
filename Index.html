@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>APEX // F1 Pit Wall & Telemetry OS</title>
+    <link href="https://googleapis.com" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #09090d;
+            --bg-panel: #13131b;
+            --bg-card: #1b1b26;
+            --f1-red: #e10600;
+            --team-accent: #3671C6;
+            --text-main: #ffffff;
+            --text-muted: #8e8ea0;
+            --border-color: #292938;
+            --cyan: #00d2be;
+            --yellow: #ffd700;
+            --green: #00ff66;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            font-family: 'Rajdhani', sans-serif;
+            overflow-x: hidden;
+            /* Pure CSS Carbon Fiber Weave Pattern */
+            background-image: 
+                linear-gradient(45deg, #0d0d12 25%, transparent 25%), 
+                linear-gradient(-45deg, #0d0d12 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #0d0d12 75%),
+                linear-gradient(-45deg, transparent 75%, #0d0d12 75%);
+            background-size: 8px 8px;
+            background-position: 0 0, 0 4px, 4px -4px, -4px 0;
+        }
+
+        h1, h2, h3, .brand, .mono {
+            font-family: 'Orbitron', sans-serif;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+        }
+
+        /* Header */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem 4%;
+            background: rgba(9, 9, 13, 0.95);
+            border-bottom: 2px solid var(--f1-red);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .brand { font-size: 1.6rem; font-weight: 900; display: flex; align-items: center; gap: 8px; }
+        .brand span { color: var(--f1-red); }
+
+        nav { display: flex; gap: 1.5rem; }
+        nav button {
+            background: none; border: none; color: var(--text-muted);
+            font-family: 'Orbitron', sans-serif; font-size: 0.85rem;
+            cursor: pointer; padding: 0.5rem 0; position: relative; transition: 0.3s;
+        }
+        nav button:hover, nav button.active { color: var(--text-main); }
+        nav button.active::after {
+            content: ''; position: absolute; bottom: 0; left: 0; width: 100%; height: 3px;
+            background: var(--f1-red); box-shadow: 0 0 12px var(--f1-red);
+        }
+
+        /* Driver Switcher Bar */
+        .driver-bar {
+            background: var(--bg-panel);
+            padding: 0.8rem 4%;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .driver-pills { display: flex; gap: 0.8rem; }
+        .driver-btn {
+            background: var(--bg-card); border: 1px solid var(--border-color);
+            color: var(--text-main); padding: 0.4rem 1rem; border-radius: 4px;
+            cursor: pointer; font-family: 'Rajdhani', sans-serif; font-weight: 700;
+            font-size: 0.95rem; display: flex; align-items: center; gap: 8px; transition: 0.2s;
+        }
+        .driver-btn.active { border-color: var(--team-accent); background: rgba(255,255,255,0.08); }
+        .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+        /* Main Layout */
+        main { padding: 2rem 4%; max-width: 1500px; margin: 0 auto; }
+        .tab-content { display: none; animation: fadeIn 0.3s ease; }
+        .tab-content.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 1.8fr 1.2fr;
+            gap: 1.5rem;
+        }
+
+        .panel {
+            background: var(--bg-panel);
+            border: 1px solid var(--border-color);
+            border-radius: 12px 0 12px 0;
+            padding: 1.5rem;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+        }
+
+        .panel-header {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 1rem; padding-bottom: 0.6rem; border-bottom: 1px solid var(--border-color);
+        }
+
+        /* =========================================
+           PURE CSS FORMULA 1 CAR & AERO GRAPHIC
+           ========================================= */
+        .car-stage {
+            position: relative;
+            height: 310px;
+            background: radial-gradient(circle at center, #1d1d2b 0%, #0d0d14 80%);
+            border-radius: 8px;
+            border: 1px solid #252535;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        /* Animated Wind Tunnel Airflow Lines */
+        .airflow {
+            position: absolute; width: 2px; height: 45px;
+            background: linear-gradient(to bottom, transparent, rgba(0, 210, 190, 0.5), transparent);
+            animation: wind 0.7s linear infinite;
+        }
+        @keyframes wind { from { transform: translateY(-180px); } to { transform: translateY(180px); } }
+
+        .f1-car {
+            position: relative;
+            width: 120px;
+            height: 240px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transition: transform 0.1s;
+        }
+
+        /* Front Wing */
+        .front-wing {
+            width: 112px; height: 22px;
+            background: linear-gradient(180deg, #222, var(--team-accent));
+            border-radius: 18px 18px 4px 4px;
+            border-top: 3px solid #fff;
+            position: relative; z-index: 3;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.6);
+        }
+
+        /* Nose Cone */
+        .nose {
+            width: 24px; height: 65px;
+            background: var(--team-accent);
+            clip-path: polygon(25% 0%, 75% 0%, 100% 100%, 0% 100%);
+            margin-top: -6px; z-index: 2;
+        }
+
+        /* Monocoque / Sidepods */
+        .bodywork {
+            width: 56px; height: 95px;
+            background: radial-gradient(circle at 50% 30%, var(--team-accent), #111);
+            border-radius: 18px 18px 10px 10px;
+            margin-top: -4px; position: relative; z-index: 2;
+            display: flex; justify-content: center;
+        }
+
+        /* Halo & Cockpit */
+        .cockpit {
+            width: 22px; height: 36px;
+            background: #09090d;
+            border-radius: 10px;
+            margin-top: 14px;
+            border: 3px solid #333;
+            position: relative;
+        }
+        .helmet {
+            width: 14px; height: 14px;
+            background: var(--yellow);
+            border-radius: 50%;
+            margin: 6px auto 0;
+            box-shadow: 0 0 6px var(--yellow);
+        }
+
+        /* Engine Cover */
+        .engine-cover {
+            width: 32px; height: 55px;
+            background: var(--team-accent);
+            clip-path: polygon(0 0, 100% 0, 70% 100%, 30% 100%);
+            margin-top: -4px; z-index: 2;
+        }
+
+        /* Rear Wing & Interactive DRS Flap */
+        .rear-wing {
+            width: 84px; height: 18px;
+            background: #1a1a24;
+            border: 2px solid var(--team-accent);
+            border-radius: 3px;
+            margin-top: -4px; position: relative; z-index: 3;
+            transition: all 0.25s ease;
+        }
+        .rear-wing.drs-active {
+            border-color: var(--cyan);
+            box-shadow: 0 0 18px var(--cyan);
+            transform: scaleY(0.55);
+            background: rgba(0, 210, 190, 0.25);
+        }
+
+        /* 4 Tires */
+        .tire {
+            position: absolute;
+            width: 24px; height: 44px;
+            background: #141418;
+            border-radius: 5px;
+            border: 2px solid #333;
+            z-index: 1;
+        }
+        .tire::after {
+            content: ''; position: absolute; inset: 3px;
+            border: 2px solid var(--f1-red); border-radius: 3px;
+            transition: border-color 0.3s;
+        }
+        .tire.medium::after { border-color: var(--yellow); }
+        .tire.hard::after { border-color: #ffffff; }
+
+        .tire.fl { top: 34px; left: 4px; }
+        .tire.fr { top: 34px; right: 4px; }
+        .tire.rl { bottom: 26px; left: 2px; width: 28px; height: 48px; }
+        .tire.rr { bottom: 26px; right: 2px; width: 28px; height: 48px; }
+
+        /* Tire Temp Overlays */
+        .tire-badge {
+            position: absolute; font-family: 'Orbitron', sans-serif;
+            font-size: 0.75rem; background: rgba(0,0,0,0.8);
+            padding: 3px 6px; border-radius: 4px; border: 1px solid var(--border-color);
+        }
+        .tb-fl { top: 42px; left: 15px; }
+        .tb-fr { top: 42px; right: 15px; }
+        .tb-rl { bottom: 35px; left: 15px; }
+        .tb-rr { bottom: 35px; right: 15px; }
+
+        /* G-Force Meter (Pure CSS) */
+        .g-force-box {
+            display: flex; align-items: center; gap: 1.2rem;
+            background: var(--bg-card); padding: 1rem; border-radius: 8px; margin-top: 1rem;
+        }
+        .g-radar {
+            width: 80px; height: 80px; border-radius: 50%;
+            border: 2px solid var(--border-color); position: relative;
+            background: radial-gradient(circle, rgba(225,6,0,0.15) 0%, transparent 70%);
+        }
+        .g-radar::before, .g-radar::after {
+            content: ''; position: absolute; background: var(--border-color);
+        }
+        .g-radar::before { width: 100%; height: 1px; top: 50%; left: 0; }
